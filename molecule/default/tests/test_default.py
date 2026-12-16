@@ -31,14 +31,14 @@ def test_compose_file_mode(host: Host) -> None:
 
 
 def test_env_secrets_exists(host: Host) -> None:
-    f = host.file("/opt/phpbb/.env.secrets")
+    f = host.file("/opt/phpbb/.env")
     assert f.exists
     assert f.is_file
 
 
 def test_env_secrets_mode(host: Host) -> None:
     """Secrets file must be mode 0600 — not world- or group-readable."""
-    f = host.file("/opt/phpbb/.env.secrets")
+    f = host.file("/opt/phpbb/.env")
     assert f.mode == 0o600
 
 

@@ -28,10 +28,10 @@
   notify:
     - Restart phpbb
 
-- name: Install | render .env.secrets
+- name: Install | render .env
   ansible.builtin.template:
-    src: env.secrets.j2
-    dest: "{{ phpbb_compose_dir }}/.env.secrets"
+    src: env.j2
+    dest: "{{ phpbb_compose_dir }}/.env"
     owner: root
     group: root
     mode: "0600"
