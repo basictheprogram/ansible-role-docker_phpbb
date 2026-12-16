@@ -60,3 +60,14 @@ def test_compose_network_is_external(host: Host) -> None:
 def test_compose_domain_rendered(host: Host) -> None:
     f = host.file("/opt/phpbb/compose.yml")
     assert "phpbb.molecule.test" in f.content_string
+
+
+def test_remoteip_conf_exists(host: Host) -> None:
+    f = host.file("/opt/phpbb/remoteip.conf")
+    assert f.exists
+    assert f.is_file
+
+
+def test_remoteip_conf_mode(host: Host) -> None:
+    f = host.file("/opt/phpbb/remoteip.conf")
+    assert f.mode == 0o644

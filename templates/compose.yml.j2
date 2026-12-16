@@ -55,6 +55,7 @@ services:
       - phpbb_images:/var/www/html/phpBB3/images
       - phpbb_store:/var/www/html/phpBB3/store
       - phpbb_ext:/var/www/html/phpBB3/ext
+      - "{{ phpbb_compose_dir }}/remoteip.conf:/etc/apache2/conf-enabled/remoteip.conf:ro"
 
     labels:
       traefik.enable: "true"

@@ -18,6 +18,16 @@
     - Restart phpbb
     - Restart mysql
 
+- name: Install | render remoteip.conf
+  ansible.builtin.template:
+    src: remoteip.conf.j2
+    dest: "{{ phpbb_compose_dir }}/remoteip.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Restart phpbb
+
 - name: Install | render .env.secrets
   ansible.builtin.template:
     src: env.secrets.j2

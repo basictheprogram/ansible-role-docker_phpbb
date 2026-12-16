@@ -16,6 +16,11 @@ phpbb_compose_dir: /opt/phpbb
 # Must match traefik_docker_network in ansible-role-traefik.
 # The network is created by that role; this role only attaches to it.
 phpbb_traefik_docker_network: traefik_proxy
+# CIDR range trusted as a reverse proxy for Apache mod_remoteip.
+# Defaults to the full Docker private address space (172.16.0.0/12) so it
+# works regardless of which /16 Docker assigns to traefik_proxy. Override
+# per-host if your Docker network uses a different subnet.
+phpbb_trusted_proxy_ip: "172.16.0.0/12"
 
 # Timezone
 phpbb_tz: UTC
