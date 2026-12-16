@@ -28,22 +28,26 @@ Changes this session:
 
 Flagged, not resolved:
 
-* **Nothing has been committed since 2026-06-08.** The 2026-06-17 and
-  2026-09-24 work, including the breaking `phpbb_domain` to
-  `phpbb_domains` and `phpbb_traefik_certresolver` default changes and
-  the `env.secrets.j2` to `env.j2` rename, is still staged, plus
-  today's edits. It needs committing in logical groups.
-* **The last commit's subject line is garbled** (`330a070`: analysis text
-  "Repo type: role repo. Diff is ..." ahead of `docs: link
-  ansible-role-traefik ...`) and is already on `origin/main`. Fixing it
-  needs a rewrite and force-push; decide whether it is worth it.
-* **No CI and no Dependabot.** The README CI badge links to a workflow
-  that does not exist. `molecule.yml` also lacks the settings the other
-  Docker roles needed on GitHub runners (`privileged`, `command: ""`,
-  `cgroupns_mode: host`, a read-write cgroup mount,
-  `ANSIBLE_ALLOW_BROKEN_CONDITIONALS`, `interpreter_python` and
-  `remote_tmp`), so it would probably fail there. Molecule has never run
-  for this role, so the tests are unverified.
+Done later the same day (2026-12-16): everything above was committed in
+logical groups; the CI workflow and Dependabot config were added; three
+Dependabot hook bumps were merged (gitleaks 8.30.1, hadolint 2.16.1,
+ruff-pre-commit 0.17.7); the default branch moved from `main` to
+`ansible-core-2.20`, which the workflow and Dependabot now follow; and
+the restart handlers were guarded so molecule can converge. CI is green:
+Lint plus noble, resolute and trixie on ansible-core 2.20 and latest
+(run 49867913417), covering converge, idempotence and the tests.
+
+* **The garbled subject line of `330a070`** (analysis text "Repo type:
+  role repo. Diff is ..." ahead of `docs: link ansible-role-traefik ...`)
+  is in history on both `main` and `ansible-core-2.20`. Fixing it needs
+  a rewrite and a force-push; decide whether it is worth it.
+* **`main` still exists** next to the new default branch, plus a leftover
+  `dependabot/pre_commit/...ruff-pre-commit-0.17.7` branch. Delete them
+  when nothing points at them.
+* **The restart handlers are skipped inside a Docker container**
+  (`virtualization_type == docker`), because molecule's containers have
+  no Docker CLI and tags do not stop handlers. A host that is itself a
+  container no longer restarts the stack on a config change.
 * The three existing "password is set" assertions use `no_log: true`,
   which censors their `fail_msg` too (the user sees "censored"). The
   assert prints no values with `quiet: true`, so `no_log` could go.

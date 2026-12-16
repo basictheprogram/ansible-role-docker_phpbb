@@ -218,9 +218,10 @@ has been fully built and re-verified across three prior sessions
 12. ✅ `handlers/main.yml`.
 13. ✅ `molecule/default/` — platform matrix, testinfra verifier,
     self-contained fixtures, test suite.
-14. ❌ `.github/workflows/ci.yml` — still doesn't exist, despite
-    `README.md`'s CI badge linking to one. Open since the 2026-06-08
-    session (see `TODO.md`).
+14. ✅ `.github/workflows/ci.yml` and `.github/dependabot.yml` — added
+    2026-12-16 on the `ansible-core-2.20` default branch: lint plus
+    molecule on noble, resolute and trixie, each on ansible-core 2.20 and
+    latest. Green on first full run.
 15. ✅ `meta/argument_specs.yml` — added 2026-09-24, documenting the
     full `defaults/main.yml` interface. Also added a role-root
     `requirements.yml` (`community.docker`) the same session — it was
