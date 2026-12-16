@@ -108,8 +108,8 @@ with host_vars examples, and open questions.
 
 Role-specific secret variable names (vault on the consumer side; never
 set in `defaults/`). The role templates these into
-`{{ phpbb_compose_dir }}/.env.secrets` (0600, root-owned). Use
-`no_log: true` on any task that touches them.
+`{{ phpbb_compose_dir }}/.env` (0600, root-owned) — Docker Compose's own
+auto-loaded env file. Use `no_log: true` on any task that touches them.
 
 * `phpbb_mysql_root_password` — MySQL root password
 * `phpbb_mysql_password` — MySQL password for the phpBB database user
@@ -123,10 +123,30 @@ Role-specific subsystem scopes: `mysql`, `phpbb`, `compose`, `network`,
 
 ### Settled decisions
 
+* **No `LICENSE` file existed** despite `meta/main.yml` claiming
+  `license: "MIT"` and README's license badge linking to one (a real
+  broken link). Added 2026-09-24 (MIT, Real Time Enterprises, Inc.).
+* **`DESIGN.md` had drifted from actual code (found 2026-09-24), fixed
+  by updating the docs, not the code** — the code's approach in all
+  three cases is arguably better than what was originally planned:
+  * Secrets render to `{{ phpbb_compose_dir }}/.env`
+    (`templates/env.j2`), not a separately-named `.env.secrets`
+    (`env.secrets.j2` never existed) — `.env` is Docker Compose's own
+    auto-loaded convention, simpler than an explicit `env_file:`
+    reference.
+  * The Traefik network existence check lives in `tasks/preflight.yml`
+    alongside the rest of preflight, not a separate `tasks/network.yml`.
+  * `phpbb_image` defaults to `3.3.15` (a real semver tag) — `DESIGN.md`
+    still said it defaulted to `latest` in its Open questions section.
+  * Also fixed: `CLAUDE.md`'s consumer-example used a nonexistent
+    `phpbb_acme_email` variable — the real equivalent is
+    `phpbb_apache_server_admin`.
 * Container runtime = Docker via `community.docker.docker_compose_v2`.
   No Swarm, no Kubernetes, no native systemd binary.
-* phpBB image is pulled from a dedicated image repository
-  (`basictheprogram/crossfire-phpbb3`). This role does not build images.
+* phpBB image is pulled from Docker Hub (`basictheprogram/crossfire-phpbb3`).
+  Source and release pipeline: https://github.com/crossfire-projects/docker-phpbb
+  (currently private — PHP upstream upgraded to Debian Trixie, build broken).
+  This role does not build images.
 * Traefik is managed by `ansible-role-traefik`. This role assumes Traefik
   is already running and the Docker network exists.
 * Docker network name defaults to `traefik_proxy` to match
@@ -140,6 +160,11 @@ Role-specific subsystem scopes: `mysql`, `phpbb`, `compose`, `network`,
 * MySQL DB/user creation is handled by Docker's own init mechanism via
   environment variables (`MYSQL_DATABASE`, `MYSQL_USER`, etc.). No init
   SQL scripts are required for a fresh install.
+* `remoteip.conf` is rendered by the role from `templates/remoteip.conf.j2`
+  and bind-mounted over the image's hard-coded copy. The trusted CIDR is
+  `phpbb_trusted_proxy_ip` (default: `172.16.0.0/12`).
+* phpBB image is pinned to `3.3.20` as the default. Override
+  `phpbb_image` in `host_vars` to test a different tag.
 
 ### Open questions
 
@@ -150,11 +175,8 @@ If a task touches one of these, leave a `# TODO(open-q):` comment:
   `phpbb_ext`, `phpbb_config`, `phpbb-mysql-data`) contain production
   data. A migration runbook or role tasks for volume export/import have
   not yet been designed. (See TODO.md.)
-* `remoteip.conf` in the phpBB image hard-codes `172.18.0.2` as the
-  trusted Traefik proxy IP. This should either be parameterised in the
-  image build or overridden at container runtime.
-* phpBB image tag pinning strategy — whether to pin to a digest, a
-  semver tag, or track `latest`.
+* Backup and restore from the existing Docker Compose deployment is the
+  remaining open question. See TODO.md.
 
 ### Implementation order
 
@@ -162,31 +184,50 @@ Work one section at a time. Each item = one focused session and one
 commit. Stop and verify between items.
 
 Items marked ✅ are complete and should not be re-opened unless a
-specific regression or design change requires it.
+specific regression or design change requires it. Full session-by-session
+history lives in `TODO.md`, not duplicated here — this list previously
+described a pre-build plan with several stale details (a separate
+`.env.secrets`/`env.secrets.j2` and `tasks/network.yml` that were never
+actually built that way; see Settled decisions) even though the role
+has been fully built and re-verified across three prior sessions
+(2026-06-08, 2026-06-10, 2026-06-17).
 
-1. ✅ Scaffold: copy config files, CLAUDE.md, meta/main.yml, README stub
-2. `meta/main.yml` — namespace realtime, min_ansible_version 2.20,
-   platforms (Ubuntu, Debian), galaxy metadata.
-3. `defaults/main.yml` — public interface: image tags, container names,
-   compose dir, network name, TZ, domain, logging, MySQL vars, phpBB vars.
-4. `vars/main.yml` — empty fallback (no internal constants needed yet).
-5. `templates/compose.yml.j2` — MySQL + phpBB services, named volumes,
-   external Traefik network, journald logging, healthchecks, Traefik labels.
-6. `templates/env.secrets.j2` — `.env.secrets` rendered from vault vars.
-7. `tasks/preflight.yml` — assert required vars, Docker socket, network.
-8. `tasks/install.yml` — create compose dir, render compose.yml and
-   .env.secrets (mode 0600).
-9. `tasks/network.yml` — assert `traefik_proxy` network exists (do not
-   create it; owned by ansible-role-traefik).
-10. `tasks/service.yml` — `community.docker.docker_compose_v2` up.
-11. `tasks/verify.yml` — poll `docker inspect` until both containers healthy.
-12. `tasks/main.yml` — orchestrates the above in order.
-13. `handlers/main.yml` — `restart phpbb` and `restart mysql` handlers.
-14. `molecule/default/` — platform matrix; testinfra verifier; self-contained
-    fixtures; test suite covering rendered compose file, secrets file mode,
-    and container health.
-15. `.github/workflows/ci.yml` — GitHub Actions CI.
-16. `DESIGN.md` — write after initial implementation is green.
+1. ✅ Scaffold: config files, `CLAUDE.md`, `meta/main.yml`, README.
+2. ✅ `meta/main.yml` — namespace `realtime`, `min_ansible_version
+   "2.20"`, galaxy metadata. Removed the leftover `platforms:` key
+   2026-09-24 (Galaxy ignores it; a long-standing `ansible-lint`
+   `schema[meta]` bug misreports failures against it), folding the
+   OS/version statement into `description:` instead, matching every
+   other role in this fleet. Also dropped Debian bookworm (EOL) from
+   the list, keeping trixie; Ubuntu list unchanged at the time
+   (jammy/noble/resolute). Dropped jammy on 2026-12-16 (support ends
+   2027-04-30), leaving noble/resolute and trixie.
+3. ✅ `defaults/main.yml` — full public interface.
+4. ✅ `vars/main.yml` — intentionally empty (no OS-specific overrides
+   needed).
+5. ✅ `templates/compose.yml.j2`.
+6. ✅ `templates/env.j2` — renders `.env` (not `.env.secrets` as
+   originally planned; see Settled decisions), the three vaulted
+   secrets, mode 0600, `no_log: true`.
+7. ✅ `tasks/preflight.yml` — includes the Traefik network existence
+   check (not a separate `tasks/network.yml` as originally planned).
+8. ✅ `tasks/install.yml`.
+9. ✅ `tasks/service.yml`.
+10. ✅ `tasks/verify.yml`.
+11. ✅ `tasks/main.yml` — orchestrates the above.
+12. ✅ `handlers/main.yml`.
+13. ✅ `molecule/default/` — platform matrix, testinfra verifier,
+    self-contained fixtures, test suite.
+14. ❌ `.github/workflows/ci.yml` — still doesn't exist, despite
+    `README.md`'s CI badge linking to one. Open since the 2026-06-08
+    session (see `TODO.md`).
+15. ✅ `meta/argument_specs.yml` — added 2026-09-24, documenting the
+    full `defaults/main.yml` interface. Also added a role-root
+    `requirements.yml` (`community.docker`) the same session — it was
+    missing entirely, causing a real `ansible-lint`
+    `syntax-check[unknown-module]` failure on `docker_compose_v2`.
+16. ✅ `DESIGN.md` — exists, thorough. Had drifted from actual code in
+    three places as of 2026-09-24 (see Settled decisions); corrected.
 
 ### Consumer side notes
 
@@ -201,8 +242,9 @@ host must have:
 
 Minimal `host_vars/<host>/phpbb.yml` example:
 
-    phpbb_domain: forum.cross-fire.org
-    phpbb_acme_email: techs@real-time.com
+    phpbb_domains:
+      - forum.cross-fire.org
+    phpbb_apache_server_admin: techs@real-time.com
     phpbb_tz: America/Chicago
     phpbb_mysql_database: phpbb3
     phpbb_mysql_user: phpbb
@@ -253,7 +295,7 @@ Import `Host` from `testinfra.host` for type annotations, guarded by
         assert host.file("/opt/phpbb").exists
 
 All test functions must be annotated `host: Host` and return `-> None`.
-Install dependencies: `pip install -r molecule/default/requirements.txt`.
+Install dependencies: `pip install -r molecule/requirements.txt`.
 
 ## When in doubt
 

@@ -79,9 +79,11 @@ binary for the containers themselves.
 
 The phpBB container image is pulled from Docker Hub:
 `basictheprogram/crossfire-phpbb3`. This role does not build images. The image
-is maintained in a separate repository with its own release pipeline (GitHub
-Actions, semver tags). The role defaults to `latest` for initial bring-up; pin
-to a digest or semver tag in `host_vars` once the image pipeline is stable.
+source and release pipeline live at
+https://github.com/crossfire-projects/docker-phpbb (currently private — PHP
+upstream images upgraded to Debian Trixie and the build is broken; unblock
+before cutting a new release). The role defaults to `3.3.20`; override
+`phpbb_image` in `host_vars` to test a different tag or pin to a digest.
 
 ### Network
 
@@ -91,14 +93,28 @@ This role only attaches to it. The network name is configurable via
 `traefik_docker_network` in `ansible-role-traefik`. Preflight asserts the
 network exists before proceeding.
 
+### Trusted proxy IP (remoteip.conf)
+
+Apache's `mod_remoteip` must trust the Traefik container's IP so that
+`X-Forwarded-For` is accepted and phpBB sees the real client IP. The phpBB
+image ships a hard-coded `remoteip.conf` (`172.18.0.2`), which silently breaks
+if Docker assigns a different address.
+
+This role renders `templates/remoteip.conf.j2` into
+`{{ phpbb_compose_dir }}/remoteip.conf` and bind-mounts it over the image's
+copy at `/etc/apache2/conf-enabled/remoteip.conf` (read-only). The trusted
+range is controlled by `phpbb_trusted_proxy_ip` (default: `172.16.0.0/12`,
+the full Docker private address space). Override per-host if your Docker
+network uses a different subnet.
+
 ### Secrets
 
 All three passwords are vaulted on the consumer side in
 `host_vars/<host>/vault.yml`. The role templates them into
-`{{ phpbb_compose_dir }}/.env.secrets` (mode 0600, root-owned) and passes
-that file to Docker Compose via `env_file:`. The role never sets these
-variables in `defaults/main.yml` and uses `no_log: true` on every task that
-references them.
+`{{ phpbb_compose_dir }}/.env` (mode 0600, root-owned) — Docker Compose's
+own auto-loaded env file, rather than a separately-named `env_file:`
+reference. The role never sets these variables in `defaults/main.yml` and
+uses `no_log: true` on every task that references them.
 
 ### Logging
 
@@ -122,14 +138,21 @@ The phpBB container emits the following Traefik labels, all parameterised:
 
 ```
 traefik.enable=true
-traefik.http.routers.phpbb3.rule=Host(`{{ phpbb_domain }}`)
+traefik.http.routers.phpbb3.rule=Host(`{{ phpbb_domains | join('`) || Host(`') }}`)
 traefik.http.routers.phpbb3.entrypoints={{ phpbb_traefik_entrypoint }}
 traefik.http.routers.phpbb3.tls=true
-traefik.http.routers.phpbb3.tls.certresolver={{ phpbb_traefik_certresolver }}
+traefik.http.routers.phpbb3.tls.certresolver={{ phpbb_traefik_certresolver }}  # only emitted when set
 traefik.http.services.phpbb3.loadbalancer.server.port=80
 ```
 
 MySQL has `traefik.enable=false`.
+
+`phpbb_traefik_certresolver` defaults to empty, so the certresolver label is
+omitted by default. This matches `ansible-role-traefik`'s documented pattern
+for co-located Docker-labeled containers: routers that don't pin a cert
+resolver fall back to that role's default TLS store
+(`traefik_default_cert`). Set `phpbb_traefik_certresolver` only if this
+container needs to pin a specific resolver instead.
 
 ---
 
@@ -139,7 +162,7 @@ MySQL has `traefik.enable=false`.
 
 | Variable | Default | Notes |
 |---|---|---|
-| `phpbb_image` | `basictheprogram/crossfire-phpbb3:latest` | Pin to semver in production |
+| `phpbb_image` | `basictheprogram/crossfire-phpbb3:3.3.20` | Override in `host_vars` to test a different tag |
 | `phpbb_container_name` | `phpbb` | |
 | `phpbb_restart_policy` | `unless-stopped` | |
 | `phpbb_mysql_image` | `mysql:lts` | |
@@ -150,23 +173,24 @@ MySQL has `traefik.enable=false`.
 
 | Variable | Default | Notes |
 |---|---|---|
-| `phpbb_compose_dir` | `/opt/phpbb` | Holds `compose.yml` and `.env.secrets` |
+| `phpbb_compose_dir` | `/opt/phpbb` | Holds `compose.yml` and `.env` |
 
 ### Networking
 
 | Variable | Default | Notes |
 |---|---|---|
 | `phpbb_traefik_docker_network` | `traefik_proxy` | Must match `traefik_docker_network` in [`ansible-role-traefik`](https://github.com/basictheprogram/ansible-role-traefik) |
+| `phpbb_trusted_proxy_ip` | `172.16.0.0/12` | CIDR trusted by Apache `mod_remoteip`; covers full Docker private address space |
 
 ### Runtime
 
 | Variable | Default | Notes |
 |---|---|---|
 | `phpbb_tz` | `UTC` | Timezone for both containers |
-| `phpbb_domain` | `""` | **Required.** FQDN (e.g. `forum.example.com`) |
+| `phpbb_domains` | `[]` | **Required.** One or more FQDNs (e.g. `[forum.example.com]`) |
 | `phpbb_apache_server_admin` | `webmaster@localhost` | |
 | `phpbb_traefik_entrypoint` | `websecure` | |
-| `phpbb_traefik_certresolver` | `letsencrypt` | |
+| `phpbb_traefik_certresolver` | `""` | Empty by default — relies on Traefik's default TLS store; set only to pin a specific resolver |
 
 ### Logging
 
@@ -238,7 +262,7 @@ on restart.
 ```
 preflight.yml
   ├── assert Ansible >= 2.20
-  ├── assert phpbb_domain is set
+  ├── assert phpbb_domains is set
   ├── assert secrets are non-empty (no_log: true)
   ├── assert /var/run/docker.sock exists and is a socket
   └── assert phpbb_traefik_docker_network exists
@@ -247,7 +271,7 @@ install.yml
   ├── create phpbb_compose_dir (mode 0750)
   ├── render templates/compose.yml.j2 → compose.yml (mode 0640)
   │     notifies: restart phpbb, restart mysql
-  └── render templates/env.secrets.j2 → .env.secrets (mode 0600, no_log)
+  └── render templates/env.j2 → .env (mode 0600, no_log)
         notifies: restart phpbb, restart mysql
 
 service.yml
@@ -275,7 +299,8 @@ This role is consumed from a playbooks repo. The consuming host must have:
 `host_vars/forum.example.com/phpbb.yml`:
 
 ```yaml
-phpbb_domain: forum.example.com
+phpbb_domains:
+  - forum.example.com
 phpbb_tz: America/Chicago
 phpbb_apache_server_admin: admin@example.com
 phpbb_mysql_database: phpbb3
@@ -303,16 +328,14 @@ phpbb_database_password: "{{ vault_phpbb_database_password }}"
 
 ## Open questions
 
-* **`remoteip.conf` Traefik IP.** The phpBB image hard-codes `172.18.0.2` as
-  the trusted Traefik proxy IP inside Apache. This will silently pass the wrong
-  client IP to phpBB if the Docker network assigns a different address.
-  Resolution options: parameterise in the image build via a build arg, or
-  override at container runtime via an env var and entrypoint logic. Tracked
-  in TODO.md.
+* **`remoteip.conf` Traefik IP.** Resolved — the role now renders
+  `remoteip.conf` and bind-mounts it over the image's hard-coded copy.
+  See "Trusted proxy IP" under Architecture decisions.
 
-* **phpBB image tag pinning.** The role defaults to `latest`. For production
-  deployments the image should be pinned to a digest or semver tag. This
-  requires the dedicated image repo to publish versioned releases.
+* **phpBB image tag pinning.** Resolved — the role defaults to `3.3.20`,
+  a real semver tag, not `latest`. Pinning to a digest instead of a tag
+  would require the dedicated image repo to publish immutable digests,
+  which it does not currently do.
 
 * **Backup and restore.** No tasks or runbook exist for migrating the live
   named volumes from the original Docker Compose host to a new

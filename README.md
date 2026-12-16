@@ -15,17 +15,18 @@ running and managing TLS, deployed via [`ansible-role-traefik`](https://github.c
 ## Requirements
 
 - Ansible core >= 2.20
-- `community.docker` collection
+- `community.docker` collection, declared in `requirements.yml`; install
+  with `ansible-galaxy collection install -r requirements.yml`
 - Docker Engine installed and running on the target host
 - [`ansible-role-traefik`](https://github.com/basictheprogram/ansible-role-traefik) applied before this role (creates the Docker network
   and starts Traefik)
 
 ## Supported Platforms
 
-| OS     | Versions                          |
-|--------|-----------------------------------|
-| Ubuntu | jammy (22.04), noble (24.04), resolute (26.04) |
-| Debian | bookworm (12), trixie (13)        |
+| OS     | Versions                        |
+|--------|---------------------------------|
+| Ubuntu | noble (24.04), resolute (26.04) |
+| Debian | trixie (13)                     |
 
 ## Role Variables
 
@@ -33,7 +34,7 @@ running and managing TLS, deployed via [`ansible-role-traefik`](https://github.c
 
 | Variable | Default | Description |
 |---|---|---|
-| `phpbb_image` | `basictheprogram/crossfire-phpbb3:latest` | phpBB container image |
+| `phpbb_image` | `basictheprogram/crossfire-phpbb3:3.3.20` | phpBB container image; override in `host_vars` to test a different tag |
 | `phpbb_container_name` | `phpbb` | phpBB container name |
 | `phpbb_restart_policy` | `unless-stopped` | phpBB restart policy |
 | `phpbb_mysql_image` | `mysql:lts` | MySQL container image |
@@ -41,13 +42,14 @@ running and managing TLS, deployed via [`ansible-role-traefik`](https://github.c
 | `phpbb_mysql_restart_policy` | `unless-stopped` | MySQL restart policy |
 | `phpbb_compose_dir` | `/opt/phpbb` | Host directory for compose files |
 | `phpbb_traefik_docker_network` | `traefik_proxy` | External Docker network name; must match `traefik_docker_network` in [`ansible-role-traefik`](https://github.com/basictheprogram/ansible-role-traefik) |
+| `phpbb_trusted_proxy_ip` | `172.16.0.0/12` | CIDR trusted by Apache `mod_remoteip` for `X-Forwarded-For`; override if your Docker network uses a different subnet |
 | `phpbb_tz` | `UTC` | Timezone for both containers |
 | `phpbb_compose_log_driver` | `journald` | Docker logging driver |
 | `phpbb_journald_tag_phpbb` | `phpbb.{{ inventory_hostname }}` | journald tag for phpBB container |
 | `phpbb_journald_tag_mysql` | `phpbb-mysql.{{ inventory_hostname }}` | journald tag for MySQL container |
-| `phpbb_domain` | `""` | **Required.** FQDN for phpBB (e.g. `forum.example.com`) |
+| `phpbb_domains` | `[]` | **Required.** One or more FQDNs for phpBB (e.g. `[forum.example.com]`) |
 | `phpbb_traefik_entrypoint` | `websecure` | Traefik entrypoint name |
-| `phpbb_traefik_certresolver` | `letsencrypt` | Traefik cert resolver name |
+| `phpbb_traefik_certresolver` | `""` | Traefik cert resolver name; leave empty to rely on Traefik's default TLS store |
 | `phpbb_mysql_database` | `phpbb3` | MySQL database name |
 | `phpbb_mysql_user` | `phpbb` | MySQL user for phpBB |
 | `phpbb_mysql_host_port` | `3306` | MySQL port |
@@ -56,6 +58,9 @@ running and managing TLS, deployed via [`ansible-role-traefik`](https://github.c
 | `phpbb_verify_healthcheck` | `true` | Poll containers until healthy after deploy |
 | `phpbb_verify_healthcheck_retries` | `10` | Number of health poll retries |
 | `phpbb_verify_healthcheck_delay` | `15` | Seconds between health poll retries |
+
+The full schema is also machine-readable in `meta/argument_specs.yml`,
+which Ansible validates automatically before this role's own tasks run.
 
 ### Secrets (vault in host_vars)
 
@@ -70,10 +75,13 @@ These must be set and encrypted with `ansible-vault` in
 
 ## Task Flow
 
-1. **Preflight** — asserts Ansible version, required variables, Docker socket
-   availability, and that the Traefik Docker network already exists.
-2. **Install** — creates `phpbb_compose_dir`, renders `compose.yml` from
-   template, renders `.env.secrets` (mode 0600).
+1. **Preflight** — asserts Ansible version, that the host is Debian-family,
+   required variables, that `phpbb_database_password` matches
+   `phpbb_mysql_password`, Docker socket availability, and that the Traefik
+   Docker network already exists.
+2. **Install** — creates `phpbb_compose_dir`, renders `compose.yml` and
+   `remoteip.conf` from templates, renders the three secrets into
+   `.env` (mode 0600, `no_log: true`).
 3. **Service** — runs `community.docker.docker_compose_v2` to bring up the
    MySQL and phpBB containers.
 4. **Verify** — polls `docker inspect` until both containers report a healthy
@@ -91,10 +99,10 @@ These must be set and encrypted with `ansible-vault` in
 ### host_vars/forum.example.com/phpbb.yml
 
 ```yaml
-phpbb_domain: forum.example.com
+phpbb_domains:
+  - forum.example.com
 phpbb_tz: America/Chicago
 phpbb_apache_server_admin: admin@example.com
-phpbb_traefik_certresolver: letsencrypt
 ```
 
 ### host_vars/forum.example.com/vault.yml (encrypted)
