@@ -58,10 +58,12 @@ services:
 
     labels:
       traefik.enable: "true"
-      traefik.http.routers.phpbb3.rule: "Host(`{{ phpbb_domain }}`)"
+      traefik.http.routers.phpbb3.rule: "Host(`{{ phpbb_domains | join('`) || Host(`') }}`)"
       traefik.http.routers.phpbb3.entrypoints: "{{ phpbb_traefik_entrypoint }}"
       traefik.http.routers.phpbb3.tls: "true"
+{% if phpbb_traefik_certresolver %}
       traefik.http.routers.phpbb3.tls.certresolver: "{{ phpbb_traefik_certresolver }}"
+{% endif %}
       traefik.http.services.phpbb3.loadbalancer.server.port: "80"
 
     healthcheck:

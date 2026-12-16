@@ -1,7 +1,8 @@
 ---
 # Self-contained molecule test fixtures — no real hostnames or credentials.
 
-phpbb_domain: phpbb.molecule.test
+phpbb_domains:
+  - phpbb.molecule.test
 phpbb_tz: UTC
 phpbb_apache_server_admin: test@molecule.test
 

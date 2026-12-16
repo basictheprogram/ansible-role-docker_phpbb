@@ -6,11 +6,11 @@
     fail_msg: "ansible-role-docker_phpbb requires ansible-core >= 2.20 (found {{ ansible_version.full }})"
     quiet: true
 
-- name: Preflight | phpbb_domain is set
+- name: Preflight | phpbb_domains is set
   ansible.builtin.assert:
     that:
-      - phpbb_domain | length > 0
-    fail_msg: "phpbb_domain must be set (e.g. forum.example.com)"
+      - phpbb_domains | length > 0
+    fail_msg: "phpbb_domains must be set to a non-empty list (e.g. [forum.example.com])"
     quiet: true
 
 - name: Preflight | MySQL root password is set

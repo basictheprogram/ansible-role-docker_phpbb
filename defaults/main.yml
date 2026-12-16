@@ -26,11 +26,15 @@ phpbb_journald_tag_phpbb: "phpbb.{{ inventory_hostname }}"
 phpbb_journald_tag_mysql: "phpbb-mysql.{{ inventory_hostname }}"
 
 # Domain
-phpbb_domain: ""  # required; e.g. forum.example.com
+phpbb_domains: [] # required; one or more FQDNs, e.g. [forum.example.com]
 
 # Traefik routing
 phpbb_traefik_entrypoint: websecure
-phpbb_traefik_certresolver: letsencrypt
+# Cert resolver name in ansible-role-traefik's traefik_acme_resolvers.
+# Leave empty (default) to rely on Traefik's default TLS store — the
+# pattern ansible-role-traefik documents for co-located Docker-labeled
+# containers. Only set this if you need to pin a specific resolver.
+phpbb_traefik_certresolver: ""
 
 # MySQL — non-secret configuration
 phpbb_mysql_database: phpbb3
