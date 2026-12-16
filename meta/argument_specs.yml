@@ -1,0 +1,159 @@
+---
+argument_specs:
+  main:
+    short_description: Deploy phpBB3 and MySQL as Docker Compose services
+    description:
+      - >-
+        Deploys phpBB3 and MySQL as Docker Compose services on a single
+        Docker host, routed via a Traefik reverse proxy managed
+        separately by C(ansible-role-traefik). This role only pulls and
+        runs the phpBB image; it does not build it.
+    options:
+      phpbb_image:
+        type: str
+        default: "basictheprogram/crossfire-phpbb3:3.3.20"
+        description: phpBB container image; override to test a different tag.
+      phpbb_container_name:
+        type: str
+        default: phpbb
+        description: phpBB container name.
+      phpbb_restart_policy:
+        type: str
+        default: unless-stopped
+        description: phpBB container restart policy.
+      phpbb_mysql_image:
+        type: str
+        default: "mysql:lts"
+        description: MySQL container image.
+      phpbb_mysql_container_name:
+        type: str
+        default: phpbb-mysql
+        description: MySQL container name.
+      phpbb_mysql_restart_policy:
+        type: str
+        default: unless-stopped
+        description: MySQL container restart policy.
+      phpbb_compose_dir:
+        type: str
+        default: /opt/phpbb
+        description: Host directory holding C(compose.yml) and C(.env).
+      phpbb_traefik_docker_network:
+        type: str
+        default: traefik_proxy
+        description: >-
+          External Docker network name; must match
+          C(traefik_docker_network) in C(ansible-role-traefik), which
+          creates the network. Verified to exist in preflight.
+      phpbb_trusted_proxy_ip:
+        type: str
+        default: "172.16.0.0/12"
+        description: >-
+          CIDR trusted by Apache C(mod_remoteip) for
+          C(X-Forwarded-For); override if your Docker network uses a
+          different subnet than the full Docker private address space.
+      phpbb_tz:
+        type: str
+        default: UTC
+        description: Timezone for both containers.
+      phpbb_compose_log_driver:
+        type: str
+        default: journald
+        description: Docker logging driver for both containers.
+      phpbb_journald_tag_phpbb:
+        type: str
+        default: "phpbb.{{ inventory_hostname }}"
+        description: journald tag for the phpBB container.
+      phpbb_journald_tag_mysql:
+        type: str
+        default: "phpbb-mysql.{{ inventory_hostname }}"
+        description: journald tag for the MySQL container.
+      phpbb_domains:
+        type: list
+        elements: str
+        default: []
+        description: >-
+          One or more FQDNs for phpBB (e.g. C([forum.example.com])).
+          Must be non-empty — checked in preflight, since an empty
+          default can't be expressed as C(required) here without
+          breaking the empty-list default.
+      phpbb_traefik_entrypoint:
+        type: str
+        default: websecure
+        description: Traefik entrypoint name for the phpBB router.
+      phpbb_traefik_certresolver:
+        type: str
+        default: ""
+        description: >-
+          Traefik cert resolver name. Empty by default, which omits
+          the C(tls.certresolver) label entirely so the router falls
+          back to C(ansible-role-traefik)'s default TLS store. Set
+          only to pin a specific resolver.
+      phpbb_mysql_database:
+        type: str
+        default: phpbb3
+        description: MySQL database name.
+      phpbb_mysql_user:
+        type: str
+        default: phpbb
+        description: MySQL user for phpBB.
+      phpbb_mysql_host_port:
+        type: int
+        default: 3306
+        description: MySQL port.
+      phpbb_mysql_root_password:
+        type: str
+        default: ""
+        description: >-
+          MySQL root password. Must be vaulted in C(host_vars) and
+          non-empty — this role never sets it to a real value in
+          C(defaults/), and preflight asserts it's non-empty
+          (C(required) here wouldn't actually enforce that, since the
+          empty-string default always counts as "defined").
+        no_log: true
+      phpbb_mysql_password:
+        type: str
+        default: ""
+        description: >-
+          MySQL password for the phpBB database user. Same vaulting/
+          preflight requirements as I(phpbb_mysql_root_password).
+        no_log: true
+      phpbb_database_host:
+        type: str
+        default: "{{ phpbb_mysql_container_name }}"
+        description: Database hostname phpBB connects to.
+      phpbb_database_port:
+        type: str
+        default: "{{ phpbb_mysql_host_port }}"
+        description: Database port phpBB connects to.
+      phpbb_database_name:
+        type: str
+        default: "{{ phpbb_mysql_database }}"
+        description: Database name phpBB connects to.
+      phpbb_database_user:
+        type: str
+        default: "{{ phpbb_mysql_user }}"
+        description: Database user phpBB connects as.
+      phpbb_apache_server_admin:
+        type: str
+        default: "webmaster@localhost"
+        description: Apache C(ServerAdmin) email inside the phpBB container.
+      phpbb_database_password:
+        type: str
+        default: ""
+        description: >-
+          phpBB application database password; must match
+          I(phpbb_mysql_password). Same vaulting/preflight requirements
+          as I(phpbb_mysql_root_password).
+        no_log: true
+      phpbb_verify_healthcheck:
+        type: bool
+        default: true
+        description: Poll both containers until healthy after deploy.
+      phpbb_verify_healthcheck_retries:
+        type: int
+        default: 10
+        description: Number of health poll retries.
+      phpbb_verify_healthcheck_delay:
+        type: int
+        default: 15
+        description: Seconds between health poll retries.
