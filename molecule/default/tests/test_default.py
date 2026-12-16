@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Real Time Enterprises, Inc.
 """Default molecule test suite for ansible-role-docker_phpbb."""
 
 from __future__ import annotations

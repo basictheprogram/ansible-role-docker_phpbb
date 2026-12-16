@@ -20,6 +20,8 @@ platforms:
 
 provisioner:
   name: ansible
+  options:
+    skip-tags: molecule-notest
 
 verifier:
   name: testinfra
