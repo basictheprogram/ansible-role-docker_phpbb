@@ -54,6 +54,9 @@ running and managing TLS, deployed via [`ansible-role-traefik`](https://github.c
 | `phpbb_mysql_user` | `phpbb` | MySQL user for phpBB |
 | `phpbb_mysql_host_port` | `3306` | MySQL port |
 | `phpbb_database_host` | `{{ phpbb_mysql_container_name }}` | Database hostname seen by phpBB |
+| `phpbb_database_port` | `{{ phpbb_mysql_host_port }}` | Database port phpBB connects to |
+| `phpbb_database_name` | `{{ phpbb_mysql_database }}` | Database name phpBB connects to |
+| `phpbb_database_user` | `{{ phpbb_mysql_user }}` | Database user phpBB connects as |
 | `phpbb_apache_server_admin` | `webmaster@localhost` | Apache ServerAdmin email |
 | `phpbb_verify_healthcheck` | `true` | Poll containers until healthy after deploy |
 | `phpbb_verify_healthcheck_retries` | `10` | Number of health poll retries |
@@ -85,7 +88,12 @@ These must be set and encrypted with `ansible-vault` in
 3. **Service** — runs `community.docker.docker_compose_v2` to bring up the
    MySQL and phpBB containers.
 4. **Verify** — polls `docker inspect` until both containers report a healthy
-   healthcheck status.
+   healthcheck status (skipped when `phpbb_verify_healthcheck` is `false`).
+
+When `compose.yml`, `remoteip.conf` or `.env` changes, the `Restart phpbb`
+and `Restart mysql` handlers restart the affected service. They are skipped
+when the target host is itself a Docker container (as in the molecule test
+containers), so run the role against the Docker host.
 
 ## Example Playbook
 

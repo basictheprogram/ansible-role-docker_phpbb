@@ -26,24 +26,24 @@ Changes this session:
 * `CLAUDE.md` pointed at `molecule/default/requirements.txt`; the file is
   `molecule/requirements.txt`.
 
-Flagged, not resolved:
-
 Done later the same day (2026-12-16): everything above was committed in
 logical groups; the CI workflow and Dependabot config were added; three
 Dependabot hook bumps were merged (gitleaks 8.30.1, hadolint 2.16.1,
 ruff-pre-commit 0.17.7); the default branch moved from `main` to
-`ansible-core-2.20`, which the workflow and Dependabot now follow; and
-the restart handlers were guarded so molecule can converge. CI is green:
-Lint plus noble, resolute and trixie on ansible-core 2.20 and latest
-(run 49867913417), covering converge, idempotence and the tests.
+`ansible-core-2.20`, which the workflow and Dependabot now follow; the
+old `main` branch and the merged Dependabot branch were deleted; the
+restart handlers were guarded so molecule can converge; and the README
+variable table gained `phpbb_database_port`, `phpbb_database_name` and
+`phpbb_database_user`. CI is green: Lint plus noble, resolute and
+trixie on ansible-core 2.20 and latest (run 49867913417), covering
+converge, idempotence and the tests.
+
+Flagged, not resolved:
 
 * **The garbled subject line of `330a070`** (analysis text "Repo type:
   role repo. Diff is ..." ahead of `docs: link ansible-role-traefik ...`)
-  is in history on both `main` and `ansible-core-2.20`. Fixing it needs
-  a rewrite and a force-push; decide whether it is worth it.
-* **`main` still exists** next to the new default branch, plus a leftover
-  `dependabot/pre_commit/...ruff-pre-commit-0.17.7` branch. Delete them
-  when nothing points at them.
+  is in the history of `ansible-core-2.20`, the only branch. Fixing it
+  needs a rewrite and a force-push; decide whether it is worth it.
 * **The restart handlers are skipped inside a Docker container**
   (`virtualization_type == docker`), because molecule's containers have
   no Docker CLI and tags do not stop handlers. A host that is itself a
