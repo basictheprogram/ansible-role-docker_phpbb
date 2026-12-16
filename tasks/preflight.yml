@@ -6,6 +6,15 @@
     fail_msg: "ansible-role-docker_phpbb requires ansible-core >= 2.20 (found {{ ansible_version.full }})"
     quiet: true
 
+- name: Preflight | Target is a Debian-family host
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['os_family'] == 'Debian'
+    fail_msg: >-
+      ansible-role-docker_phpbb supports Debian and Ubuntu hosts only
+      (found {{ ansible_facts['distribution'] }}).
+    quiet: true
+
 - name: Preflight | phpbb_domains is set
   ansible.builtin.assert:
     that:
@@ -36,6 +45,15 @@
     fail_msg: "phpbb_database_password must be vaulted in host_vars and must not be empty"
     quiet: true
   no_log: true
+
+- name: Preflight | Database passwords match
+  ansible.builtin.assert:
+    that:
+      - phpbb_database_password == phpbb_mysql_password
+    fail_msg: >-
+      phpbb_database_password must equal phpbb_mysql_password (phpBB logs in
+      as the MySQL user the container creates)
+    quiet: true
 
 - name: Preflight | Docker socket exists
   ansible.builtin.stat:
