@@ -1,10 +1,15 @@
 ---
+# Tags do not stop a handler from running, so `--skip-tags molecule-notest`
+# never skipped these, and the molecule containers have no Docker CLI. Skip
+# them inside a Docker container instead, as the role cannot restart sibling
+# containers from there anyway.
 - name: Restart phpbb
   community.docker.docker_compose_v2:
     project_src: "{{ phpbb_compose_dir }}"
     state: restarted
     services:
       - phpbb
+  when: ansible_facts['virtualization_type'] != 'docker'
   tags: molecule-notest
 
 - name: Restart mysql
@@ -13,4 +18,5 @@
     state: restarted
     services:
       - mysql
+  when: ansible_facts['virtualization_type'] != 'docker'
   tags: molecule-notest
