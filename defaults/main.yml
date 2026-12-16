@@ -63,4 +63,4 @@ phpbb_database_password: ""
 # Verification
 phpbb_verify_healthcheck: true
 phpbb_verify_healthcheck_retries: 10
-phpbb_verify_healthcheck_delay: 15  # seconds between retries
+phpbb_verify_healthcheck_delay: 15 # seconds between retries
